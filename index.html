@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plant Search – ตรวจโรคและแมลงศัตรูพืชจากใบ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EDF2EA; --panel:#F8FBF6; --ink:#14261C; --muted:#5A6B5F;
+    --leaf:#2E6B40; --leaf-deep:#1B4A2B; --line:#CBD8C8;
+    --warn:#B9731A; --warn-bg:#FBF0DC; --ok-bg:#DDEFD9; --radius:18px;
+    --display:"Bricolage Grotesque","Noto Sans Thai","Trebuchet MS",system-ui,sans-serif;
+    --body:"Figtree","Noto Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:1rem;line-height:1.55}
+  html[lang="th"] body{line-height:1.75}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 56px}
+
+  header{display:flex;align-items:center;gap:12px;margin-bottom:28px}
+  .logo{width:40px;height:40px;flex:none}
+  .brand{font-family:var(--display);font-weight:700;font-size:1.5rem;letter-spacing:-.01em}
+  .tag{color:var(--muted);margin-left:auto;font-size:.95rem}
+  .lang{display:flex;gap:4px;margin-left:16px}
+  .lang button{padding:6px 12px;font-size:.9rem;border-radius:10px;background:transparent;color:var(--leaf-deep)}
+  .lang button[aria-pressed="true"]{background:var(--leaf);color:#fff}
+
+  h1{font-family:var(--display);font-weight:700;font-size:clamp(2rem,5vw,3.4rem);line-height:1.05;letter-spacing:-.025em;margin:0 0 10px;max-width:16ch}
+  html[lang="th"] h1{font-size:clamp(1.8rem,4.4vw,2.8rem);line-height:1.3;letter-spacing:0;max-width:22ch}
+  .lead{color:var(--muted);max-width:56ch;margin:0 0 30px}
+
+  .grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px;align-items:start}
+  @media (max-width:820px){.grid{grid-template-columns:1fr}.tag{display:none}.lang{margin-left:auto}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+
+  .pick{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+  .pick label{font-weight:600;font-size:.95rem}
+  select{font:inherit;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);width:100%}
+
+  .viewport{position:relative;aspect-ratio:1/1;width:100%;background:#0F1F16;border-radius:14px;overflow:hidden;display:grid;place-items:center}
+  #webcam-container canvas,#preview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  #preview{display:none}
+  .frame{position:absolute;inset:9%;pointer-events:none;display:none}
+  .frame i{position:absolute;width:34px;height:34px;border:3px solid #BFE8B4}
+  .frame i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:12px}
+  .frame i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:12px}
+  .frame i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:12px}
+  .frame i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:12px}
+  .viewport.live .frame{display:block}
+  .scan{position:absolute;left:9%;right:9%;height:2px;top:9%;display:none;
+    background:linear-gradient(90deg,transparent,#BFE8B4,transparent);
+    box-shadow:0 0 14px 2px rgba(191,232,180,.6);animation:sweep 2.6s ease-in-out infinite alternate}
+  .viewport.live .scan{display:block}
+  @keyframes sweep{to{top:90%}}
+  .empty{color:#9DB8A4;text-align:center;padding:24px;max-width:26ch}
+  .empty svg{width:54px;height:54px;margin-bottom:8px}
+  .viewport.live .empty,.viewport.photo .empty{display:none}
+
+  .controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  button,.btn{font:inherit;font-weight:600;cursor:pointer;border-radius:12px;padding:11px 18px;
+    border:1.5px solid var(--leaf);background:var(--leaf);color:#fff;transition:background .15s,transform .1s;display:inline-block}
+  button:hover,.btn:hover{background:var(--leaf-deep)}
+  button:active,.btn:active{transform:translateY(1px)}
+  button.ghost,.btn.ghost{background:transparent;color:var(--leaf-deep)}
+  button.ghost:hover,.btn.ghost:hover{background:var(--ok-bg)}
+  .lang button:hover{background:var(--ok-bg)}
+  .lang button[aria-pressed="true"]:hover{background:var(--leaf-deep)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  :focus-visible{outline:3px solid #7DB88A;outline-offset:2px}
+  input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+  .hint{color:var(--muted);font-size:.9rem;margin:12px 0 0}
+
+  .status{border-radius:14px;padding:16px 18px;background:var(--ok-bg);border:1px solid #B9D8B2}
+  .status.sick{background:var(--warn-bg);border-color:#EBCB93}
+  .status.idle{background:#EEF2EC;border-color:var(--line)}
+  .status .small{font-size:.9rem;color:var(--muted);margin:0 0 2px}
+  .status h2{font-family:var(--display);font-size:1.7rem;line-height:1.2;margin:0;letter-spacing:-.01em}
+  html[lang="th"] .status h2{line-height:1.4;letter-spacing:0}
+  .conf{margin:6px 0 0;font-weight:600}
+  .status.sick .conf{color:var(--warn)}
+  .status.ok .conf{color:var(--leaf-deep)}
+
+  .info{margin:18px 0 0}
+  .info h3{font-family:var(--display);font-size:1.05rem;margin:16px 0 4px}
+  .info h3:first-child{margin-top:0}
+  .info p{margin:0;color:#2B3D31}
+
+  .bars{margin-top:20px;display:grid;gap:10px}
+  .bars h3{font-family:var(--display);font-size:1.05rem;margin:0}
+  .bar-top{display:flex;justify-content:space-between;gap:10px;font-size:.95rem;margin-bottom:3px}
+  .bar-top span:last-child{font-variant-numeric:tabular-nums;color:var(--muted)}
+  .track{height:9px;background:#E1EADF;border-radius:99px;overflow:hidden}
+  .fill{height:100%;width:0;background:#8DB596;border-radius:99px;transition:width .25s ease}
+  .fill.top{background:var(--warn)}
+  .fill.top.healthy{background:var(--leaf)}
+
+  .error{display:none;margin-top:14px;padding:12px 14px;border-radius:12px;background:#FBE5E1;border:1px solid #EBB5AC;color:#7A271A;font-size:.95rem}
+  .note{margin-top:30px;color:var(--muted);font-size:.88rem;max-width:70ch}
+
+  @media (prefers-reduced-motion:reduce){.scan{animation:none;top:50%}.fill{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="19" fill="#2E6B40"/>
+      <path d="M12 28c0-9 6-15 17-16 0 10-5 17-14 17-1 0-2 0-3-1z" fill="#DDEFD9"/>
+      <path d="M13 28c5-5 9-9 14-13" stroke="#2E6B40" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    </svg>
+    <span class="brand">Plant Search</span>
+    <span class="tag" data-i18n="tag"></span>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" id="langTh" class="ghost" aria-pressed="true">ไทย</button>
+      <button type="button" id="langEn" class="ghost" aria-pressed="false">EN</button>
+    </div>
+  </header>
+
+  <h1 data-i18n="h1"></h1>
+  <p class="lead" data-i18n="lead"></p>
+
+  <div class="grid">
+
+    <section class="card" aria-label="Leaf scanner">
+      <div class="pick">
+        <label for="cropSelect" data-i18n="pickLabel"></label>
+        <select id="cropSelect"><option value=""></option></select>
+      </div>
+
+      <div class="viewport" id="viewport">
+        <div id="webcam-container"></div>
+        <img id="preview" alt="">
+        <div class="frame"><i></i><i></i><i></i><i></i></div>
+        <div class="scan"></div>
+        <div class="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14 0 8-4 14-12 14-.7 0-1.4-.1-2-.3z"/><path d="M6 18c4-4 8-8 11-11"/></svg>
+          <div data-i18n="empty"></div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button type="button" id="startBtn" data-i18n="start"></button>
+        <button type="button" id="stopBtn" class="ghost" disabled data-i18n="stop"></button>
+        <label class="btn ghost" for="fileInput" tabindex="0" id="uploadLabel" data-i18n="upload"></label>
+        <input type="file" id="fileInput" accept="image/*">
+      </div>
+      <p class="hint" data-i18n="hint"></p>
+      <div class="error" id="error" role="alert"></div>
+    </section>
+
+    <section class="card" aria-label="Result" aria-live="polite">
+      <div class="status idle" id="status">
+        <p class="small" id="statusSmall"></p>
+        <h2 id="statusTitle"></h2>
+        <p class="conf" id="statusConf"></p>
+      </div>
+
+      <div class="info" id="info" hidden>
+        <h3 data-i18n="whatIs"></h3>
+        <p id="infoAbout"></p>
+        <h3 data-i18n="whatDo"></h3>
+        <p id="infoAction"></p>
+      </div>
+
+      <div class="bars" id="bars" hidden>
+        <h3 data-i18n="closest"></h3>
+        <div id="label-container" style="display:grid;gap:10px"></div>
+      </div>
+    </section>
+  </div>
+
+  <p class="note" data-i18n="note"></p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.7.4/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
+<script>
+  // Folder with model.json, metadata.json and weights.bin from Teachable Machine.
+  const MODEL_URL = "./my_model/";
+  const TOP_N = 4;           // how many matches to list
+  const MIN_CONFIDENCE = 45; // below this % we ask for a better photo
+
+  // ---------- interface text ----------
+  const UI = {
+    en: {
+      title:"Plant Search – Leaf disease and pest checker",
+      tag:"Leaf disease and pest checker",
+      h1:"Show us the leaf. We'll name the problem.",
+      lead:"Checks leaves of rice, cassava, sugarcane, corn, durian, mango, banana, chilli and cucumber. Point your camera at one leaf or upload a photo.",
+      pickLabel:"Which plant is it?",
+      auto:"Not sure – detect automatically",
+      empty:"Start the camera or upload a leaf photo to begin.",
+      start:"Start camera", loading:"Loading…", stop:"Stop camera", upload:"Upload photo",
+      hint:"Best results: one leaf filling the frame, in daylight. Choosing the plant above makes the answer more accurate.",
+      result:"Result", waiting:"Waiting for a leaf",
+      whatIs:"What it is", whatDo:"What to do", closest:"Closest matches",
+      note:"Plant Search gives an estimate from a photo and can be wrong. For valuable crops or serious outbreaks, confirm with your local agricultural office before spraying or removing plants.",
+      notSure:"Not sure yet", moveCloser:"Move closer to one leaf", bestGuess:"Best guess: ", match:"% match",
+      healthyLeaf:"Healthy leaf", previewAlt:"Uploaded leaf photo",
+      errModel:"The model could not be loaded. Check that the my_model folder sits next to index.html and open the page through a local server or website (for example http://localhost:8000), not by double-clicking the file.",
+      errCamera:"The camera could not start. Allow camera access in your browser, or upload a photo instead.",
+      types:{Disease:"Disease", Pest:"Pest", Healthy:"Healthy", Stress:"Stress"}
+    },
+    th: {
+      title:"Plant Search – ตรวจโรคและแมลงศัตรูพืชจากใบ",
+      tag:"ตรวจโรคและแมลงศัตรูพืชจากใบ",
+      h1:"ส่งรูปใบไม้มาให้เราดู แล้วเราจะบอกว่าเป็นอะไร",
+      lead:"ตรวจใบของข้าว มันสำปะหลัง อ้อย ข้าวโพด ทุเรียน มะม่วง กล้วย พริก และแตงกวา เปิดกล้องส่องที่ใบเดียว หรืออัปโหลดรูปภาพ",
+      pickLabel:"เป็นพืชชนิดไหน",
+      auto:"ไม่แน่ใจ – ให้ตรวจจับอัตโนมัติ",
+      empty:"เปิดกล้องหรืออัปโหลดรูปใบไม้เพื่อเริ่มต้น",
+      start:"เปิดกล้อง", loading:"กำลังโหลด…", stop:"ปิดกล้อง", upload:"อัปโหลดรูป",
+      hint:"ผลจะแม่นยำที่สุดเมื่อถ่ายใบเดียวให้เต็มกรอบในที่มีแสงธรรมชาติ และการเลือกชนิดพืชด้านบนจะช่วยให้ผลตรวจแม่นขึ้น",
+      result:"ผลตรวจ", waiting:"รอใบไม้",
+      whatIs:"คืออะไร", whatDo:"ควรทำอย่างไร", closest:"ผลที่ใกล้เคียงที่สุด",
+      note:"Plant Search เป็นการประเมินจากรูปภาพและอาจคลาดเคลื่อนได้ หากเป็นพืชที่มีมูลค่าสูงหรือโรคระบาดรุนแรง ควรสอบถามเจ้าหน้าที่เกษตรในพื้นที่ก่อนพ่นสารหรือรื้อถอนต้นพืช",
+      notSure:"ยังไม่แน่ใจ", moveCloser:"ถ่ายให้ใกล้ใบเดียวมากขึ้น", bestGuess:"คาดว่าเป็น: ", match:"% ตรงกัน",
+      healthyLeaf:"ใบปกติ", previewAlt:"รูปใบไม้ที่อัปโหลด",
+      errModel:"โหลดโมเดลไม่ได้ ตรวจสอบว่าโฟลเดอร์ my_model อยู่ข้างไฟล์ index.html และเปิดหน้านี้ผ่านเซิร์ฟเวอร์ (เช่น http://localhost:8000) ไม่ใช่ดับเบิลคลิกเปิดไฟล์โดยตรง",
+      errCamera:"เปิดกล้องไม่ได้ กรุณาอนุญาตให้เบราว์เซอร์ใช้กล้อง หรือใช้การอัปโหลดรูปแทน",
+      types:{Disease:"โรค", Pest:"แมลงศัตรูพืช", Healthy:"ปกติ", Stress:"ภาวะผิดปกติ"}
+    }
+  };
+  const CROP_TH = {Rice:"ข้าว", Cassava:"มันสำปะหลัง", Sugarcane:"อ้อย", Corn:"ข้าวโพด", Durian:"ทุเรียน", Mango:"มะม่วง", Banana:"กล้วย", Chilli:"พริก", Cucumber:"แตงกวา"};
+
+  // ---------- class info ----------
+  // d(label, crop, name, type, about, action, [thaiName, thaiAbout, thaiAction])
+  // Healthy entries get Thai text automatically if the last argument is left out.
+  const D = {};
+  function d(label, crop, name, type, about, action, th){ D[label] = {crop, name, type, about, action, th}; }
+
+  // RICE
+  d("Rice_Blast","Rice","Blast","Disease","Fungal disease with diamond-shaped spots that have grey centers and brown edges. It can spread fast in humid weather.","Avoid too much nitrogen fertilizer, keep the field evenly watered, use resistant varieties and clean seed, and ask your local office about a suitable fungicide.",
+    ["โรคไหม้","โรคเชื้อรา เป็นแผลรูปตาหรือรูปเพชร กลางแผลสีเทา ขอบสีน้ำตาล ระบาดเร็วในอากาศชื้น","ไม่ใส่ปุ๋ยไนโตรเจนมากเกินไป ให้น้ำสม่ำเสมอ ใช้พันธุ์ต้านทานและเมล็ดพันธุ์สะอาด และปรึกษาเจ้าหน้าที่เกษตรเรื่องสารป้องกันกำจัดเชื้อรา"]);
+  d("Rice_Bacterial_Leaf_Blight","Rice","Bacterial leaf blight","Disease","Yellow to white streaks that run down the leaf from the tip or edges, then dry out.","Use clean seed and resistant varieties, avoid heavy nitrogen, drain flooded fields after storms and remove infected stubble.",
+    ["โรคขอบใบแห้ง","เกิดรอยขีดสีเหลืองถึงขาวยาวตามขอบใบจากปลายใบลงมา แล้วใบแห้ง","ใช้เมล็ดพันธุ์สะอาดและพันธุ์ต้านทาน ไม่ใส่ไนโตรเจนมาก ระบายน้ำออกจากแปลงหลังพายุ และกำจัดตอซังที่เป็นโรค"]);
+  d("Rice_Brown_Spot","Rice","Brown spot","Disease","Oval brown spots with a yellow ring. Often appears when the soil is poor or lacking nutrients.","Improve soil fertility (especially potassium), use treated seed and keep water supply steady.",
+    ["โรคใบจุดสีน้ำตาล","จุดรูปไข่สีน้ำตาลมีวงสีเหลืองล้อมรอบ มักพบเมื่อดินไม่อุดมสมบูรณ์หรือขาดธาตุอาหาร","ปรับปรุงดิน (โดยเฉพาะโพแทสเซียม) ใช้เมล็ดพันธุ์ที่คลุกยา และให้น้ำสม่ำเสมอ"]);
+  d("Rice_Sheath_Blight","Rice","Sheath blight","Disease","Greenish-grey oval lesions on the leaf sheath near the water line that spread upward.","Avoid dense planting and excess nitrogen, keep field borders weed-free and consider a fungicide if it spreads.",
+    ["โรคกาบใบแห้ง","แผลรูปไข่สีเขียวอมเทาที่กาบใบใกล้ระดับน้ำ แล้วลามขึ้นด้านบน","ไม่ปลูกถี่และไม่ใส่ไนโตรเจนมาก กำจัดวัชพืชตามคันนา และพิจารณาใช้สารป้องกันกำจัดเชื้อราหากระบาดมาก"]);
+  d("Rice_Healthy","Rice","Healthy","Healthy","No visible signs of disease on this rice leaf.","Keep up regular water and fertilizer, and check again if spots or streaks appear.");
+
+  // CASSAVA
+  d("Cassava_Mosaic","Cassava","Mosaic virus","Disease","A virus that causes yellow-green patches and twisted, smaller leaves. It spreads through whiteflies and infected cuttings.","There is no cure. Remove infected plants, plant only clean cuttings and use resistant varieties.",
+    ["โรคใบด่าง","โรคไวรัส ทำให้ใบด่างเหลืองเขียว ใบบิดเบี้ยวและเล็กลง แพร่โดยแมลงหวี่ขาวและท่อนพันธุ์ที่เป็นโรค","ไม่มียารักษา ให้ถอนต้นที่เป็นโรคทิ้ง ใช้ท่อนพันธุ์สะอาดและพันธุ์ต้านทาน"]);
+  d("Cassava_Witches_Broom","Cassava","Witches' broom","Disease","Many thin, short shoots growing in a cluster, with small narrow leaves and stunted growth.","Remove and destroy affected plants, take cuttings only from healthy fields and avoid moving planting material from infected areas.",
+    ["โรคพุ่มแจ้ (ไม้กวาดแม่มด)","ยอดแตกเป็นพุ่มเล็กๆ จำนวนมาก ใบเล็กแคบ ต้นแคระแกร็น","ถอนและทำลายต้นที่เป็นโรค ตัดท่อนพันธุ์จากแปลงที่แข็งแรงเท่านั้น และไม่นำท่อนพันธุ์จากพื้นที่ที่มีโรคระบาด"]);
+  d("Cassava_Mealybug","Cassava","Mealybug","Pest","Small white cottony insects on shoot tips that cause curled, stunted, deformed leaves.","Use clean cuttings, remove badly affected tips, and ask your local office about biological control or suitable insecticide.",
+    ["เพลี้ยแป้ง","แมลงตัวเล็กมีขุยขาวคล้ายสำลีที่ยอด ทำให้ยอดหงิก ใบบิดเบี้ยวและต้นแคระแกร็น","ใช้ท่อนพันธุ์สะอาด ตัดยอดที่ถูกทำลายหนักทิ้ง และปรึกษาเจ้าหน้าที่เกษตรเรื่องศัตรูธรรมชาติหรือสารกำจัดแมลงที่เหมาะสม"]);
+  d("Cassava_Healthy","Cassava","Healthy","Healthy","No visible signs of disease or pests on this cassava leaf.","Keep fields weed-free and check regularly for pests.");
+  d("Cassava_Brownspot","Cassava","Brown leaf spot","Disease","Brown spots on leaves, sometimes with a yellow edge, that can make leaves fall early.","Remove fallen leaves, use clean cuttings, give plants enough space and rotate crops.",
+    ["โรคใบจุดสีน้ำตาล","จุดสีน้ำตาลบนใบ บางครั้งมีขอบเหลือง ทำให้ใบร่วงก่อนกำหนด","เก็บใบที่ร่วงทิ้ง ใช้ท่อนพันธุ์สะอาด ปลูกในระยะที่เหมาะสม และปลูกพืชหมุนเวียน"]);
+  d("Cassava_Bacterial_Blight","Cassava","Bacterial blight","Disease","Angular, water-soaked leaf spots that can lead to wilting, leaf drop and gum on stems.","Use clean cuttings, rotate crops, disinfect tools and avoid working in the field when plants are wet.",
+    ["โรคใบไหม้ (แบคทีเรีย)","จุดเหลี่ยมฉ่ำน้ำบนใบ ทำให้ต้นเหี่ยว ใบร่วง และมียางไหลที่ลำต้น","ใช้ท่อนพันธุ์สะอาด ปลูกพืชหมุนเวียน ฆ่าเชื้อเครื่องมือ และไม่เข้าแปลงขณะต้นเปียก"]);
+  d("Cassava_Greenmite","Cassava","Green mite","Pest","Tiny mites that cause pale speckles on young leaves, which then shrivel and stunt the tips. Worse in the dry season.","Plant tolerant varieties, avoid drought stress and ask your local office about biological control or miticide.",
+    ["ไรเขียว","ไรขนาดเล็กทำให้ใบอ่อนมีจุดด่างซีด แล้วใบหดเหี่ยวและยอดแคระแกร็น พบมากในหน้าแล้ง","ปลูกพันธุ์ทนทาน ไม่ให้ต้นขาดน้ำ และปรึกษาเจ้าหน้าที่เกษตรเรื่องศัตรูธรรมชาติหรือสารกำจัดไร"]);
+
+  // SUGARCANE
+  d("Sugarcane_Healthy","Sugarcane","Healthy","Healthy","No visible signs of disease on this sugarcane leaf.","Continue regular care and check again if streaks, spots or yellowing appear.");
+  d("Sugarcane_Mosiac","Sugarcane","Mosaic virus","Disease","A virus that produces light and dark green streaks along the leaf and can reduce growth.","Plant healthy setts, use resistant varieties and remove infected clumps.",
+    ["โรคใบด่าง","โรคไวรัส ใบมีลายขีดสีเขียวอ่อนและเข้มสลับกัน ทำให้โตช้า","ปลูกด้วยท่อนพันธุ์ที่แข็งแรง ใช้พันธุ์ต้านทาน และถอนกอที่เป็นโรค"]);
+  d("Sugarcane_Redrot","Sugarcane","Red rot","Disease","A fungal disease with red lesions on the leaf midrib and red stalk inside, often with a sour smell. It is serious.","Use disease-free setts, remove and destroy infected clumps, avoid waterlogging and rotate with other crops.",
+    ["โรคเหี่ยวเน่าแดง","โรคเชื้อรา เส้นกลางใบมีแผลสีแดง ลำอ้อยภายในเป็นสีแดงและบางครั้งมีกลิ่นเปรี้ยว เป็นโรคที่รุนแรง","ใช้ท่อนพันธุ์ปลอดโรค ถอนและทำลายกอที่เป็นโรค ไม่ปล่อยให้น้ำท่วมขัง และปลูกพืชหมุนเวียน"]);
+  d("Sugarcane_Yellow","Sugarcane","Yellow leaf","Disease","Midrib and leaf yellowing that starts on older leaves. It can be a virus spread by aphids, or caused by stress.","Use healthy setts and resistant varieties, control aphids and check water and nutrients.",
+    ["โรคใบเหลือง","เส้นกลางใบและใบเหลือง เริ่มจากใบแก่ อาจเป็นไวรัสที่แพร่โดยเพลี้ยอ่อน หรือเกิดจากความเครียดของพืช","ใช้ท่อนพันธุ์ที่แข็งแรงและพันธุ์ต้านทาน ควบคุมเพลี้ยอ่อน และตรวจน้ำและธาตุอาหาร"]);
+  d("Sugarcane_Rust","Sugarcane","Rust","Disease","Small orange-brown pustules on both sides of the leaf that can merge and dry the leaf.","Plant resistant varieties, avoid excess nitrogen and ask your local office about fungicide for severe cases.",
+    ["โรคราสนิม","ตุ่มสีส้มน้ำตาลเล็กๆ ทั้งสองด้านของใบ ลามติดกันและทำให้ใบแห้ง","ปลูกพันธุ์ต้านทาน ไม่ใส่ไนโตรเจนมากเกินไป และปรึกษาเจ้าหน้าที่เกษตรเรื่องสารป้องกันกำจัดเชื้อราหากระบาดรุนแรง"]);
+
+  // CORN
+  d("Corn_Healthy","Corn","Healthy","Healthy","No visible signs of disease on this corn leaf.","Keep up regular care and check again if spots appear.");
+  d("Corn_Rust","Corn","Rust","Disease","Small reddish-brown powdery pustules on both sides of the leaf.","Use resistant hybrids, plant on time and consider fungicide if infection starts early.",
+    ["โรคราสนิม","ตุ่มผงสีน้ำตาลแดงเล็กๆ ทั้งสองด้านของใบ","ใช้พันธุ์ลูกผสมต้านทาน ปลูกให้ตรงเวลา และพิจารณาใช้สารป้องกันกำจัดเชื้อราหากเริ่มระบาดช่วงต้น"]);
+  d("Corn_Blight","Corn","Leaf blight","Disease","Long grey-green to tan lesions shaped like cigars that can cover large parts of the leaf.","Rotate crops, bury crop residue, use resistant hybrids and ask about fungicide if it appears before tasseling.",
+    ["โรคใบไหม้แผลใหญ่","แผลยาวรูปซิการ์สีเขียวอมเทาถึงน้ำตาลอ่อน ขยายใหญ่คลุมพื้นที่ใบมาก","ปลูกพืชหมุนเวียน ไถกลบเศษซากพืช ใช้พันธุ์ต้านทาน และปรึกษาเรื่องสารป้องกันกำจัดเชื้อราหากพบก่อนออกดอกตัวผู้"]);
+  d("Corn_Gray_Leaf_Spot","Corn","Gray leaf spot","Disease","Narrow rectangular tan to grey lesions that run between the veins.","Rotate crops, manage crop residue, avoid dense planting and use resistant hybrids.",
+    ["โรคใบจุดสีเทา","แผลแคบรูปสี่เหลี่ยมสีน้ำตาลอ่อนถึงเทา เรียงขนานไปตามเส้นใบ","ปลูกพืชหมุนเวียน จัดการเศษซากพืช ไม่ปลูกถี่ และใช้พันธุ์ต้านทาน"]);
+
+  // DURIAN
+  d("Durian_Algal_Leaf_Spot","Durian","Algal leaf spot","Disease","Orange to rust-colored velvety round patches on leaves caused by algae. Common in humid, shaded orchards.","Prune for light and airflow, remove badly affected leaves and use copper-based spray if recommended locally.",
+    ["โรคใบจุดสาหร่าย","จุดกลมนูนคล้ายกำมะหยี่สีส้มถึงสีสนิมบนใบ เกิดจากสาหร่าย พบมากในสวนที่ชื้นและร่มเกินไป","ตัดแต่งกิ่งให้แสงส่องและอากาศถ่ายเท เก็บใบที่เป็นหนักทิ้ง และใช้สารกลุ่มทองแดงตามที่เจ้าหน้าที่ท้องถิ่นแนะนำ"]);
+  d("Durian_Allocaridara_Attack","Durian","Durian psyllid (Allocaridara)","Pest","A tiny sap-sucking insect that attacks new flush leaves, causing curled, deformed leaves and sticky honeydew.","Check new flushes often, prune heavily infested shoots and ask your local office about timing of an insecticide at new flush.",
+    ["เพลี้ยไก่แจ้ทุเรียน (Allocaridara)","แมลงปากดูดขนาดเล็กที่ทำลายใบอ่อน ทำให้ใบหงิกงอ ผิดรูป และมีน้ำหวานเหนียวติดใบ","ตรวจดูใบอ่อนที่แตกใหม่สม่ำเสมอ ตัดแต่งยอดที่ถูกทำลายหนัก และปรึกษาเจ้าหน้าที่เกษตรเรื่องช่วงเวลาพ่นสารกำจัดแมลงตอนแตกใบอ่อน"]);
+  d("Durian_Healthy","Durian","Healthy","Healthy","No visible signs of disease or pests on this durian leaf.","Keep good drainage and check new flushes regularly.");
+  d("Durian_Blight","Durian","Leaf blight","Disease","Brown to dark patches that spread and make the leaf dry and fall. Worse in wet weather.","Remove and destroy infected leaves, improve drainage and airflow and apply a recommended fungicide if it spreads.",
+    ["โรคใบไหม้","แผลสีน้ำตาลถึงดำที่ขยายออก ทำให้ใบแห้งและร่วง รุนแรงในช่วงฝนชุก","เก็บและทำลายใบที่เป็นโรค ปรับปรุงการระบายน้ำและอากาศ และพ่นสารป้องกันกำจัดเชื้อราตามคำแนะนำหากระบาด"]);
+  d("Durian_Phomopsis_Leaf_Spot","Durian","Phomopsis leaf spot","Disease","Brown spots with a yellow halo that can join into larger patches.","Prune and remove infected leaves, keep the canopy open and ask your local office about a suitable fungicide.",
+    ["โรคใบจุดโฟมอปซิส","จุดสีน้ำตาลมีวงสีเหลืองล้อมรอบ อาจรวมกันเป็นแผลใหญ่","ตัดแต่งและเก็บใบที่เป็นโรคทิ้ง เปิดทรงพุ่มให้โปร่ง และปรึกษาเจ้าหน้าที่เกษตรเรื่องสารป้องกันกำจัดเชื้อรา"]);
+
+  // MANGO
+  d("Mango_Anthracnose","Mango","Anthracnose","Disease","A fungal disease with dark sunken spots on leaves, flowers and fruit. Spreads in warm, wet weather.","Prune and remove infected parts, keep the canopy open and spray a recommended fungicide at flowering.",
+    ["โรคแอนแทรคโนส","โรคเชื้อรา มีแผลสีดำจมลึกบนใบ ดอก และผล ระบาดในอากาศอุ่นและชื้น","ตัดแต่งและเก็บส่วนที่เป็นโรคทิ้ง เปิดทรงพุ่มให้โปร่ง และพ่นสารป้องกันกำจัดเชื้อราที่แนะนำช่วงออกดอก"]);
+  d("Mango_Bacterial_Canker","Mango","Bacterial canker","Disease","Raised dark angular spots with a yellow halo on leaves, which can crack and spread to branches and fruit.","Prune infected branches, apply copper-based spray if recommended and use windbreaks to reduce damage.",
+    ["โรคใบจุดแบคทีเรีย (แคงเกอร์)","จุดเหลี่ยมนูนสีดำมีวงเหลืองบนใบ อาจแตกและลามไปที่กิ่งและผล","ตัดกิ่งที่เป็นโรค พ่นสารกลุ่มทองแดงตามคำแนะนำ และปลูกแนวกันลมเพื่อลดบาดแผล"]);
+  d("Mango_Cutting_Weevil","Mango","Cutting weevil","Pest","A beetle that cuts young leaves, leaving cut or hanging tips and chewed edges.","Collect fallen cut leaves and check young flushes. Ask your local office about spraying at new flush.",
+    ["ด้วงงวงตัดใบ","ด้วงที่กัดตัดใบอ่อน ทำให้ปลายใบขาดหรือห้อย และขอบใบแหว่ง","เก็บใบที่ถูกตัดร่วงทิ้ง และตรวจยอดอ่อนบ่อยๆ ปรึกษาเจ้าหน้าที่เกษตรเรื่องการพ่นตอนแตกใบอ่อน"]);
+  d("Mango_Gall_Midge","Mango","Gall midge","Pest","Tiny flies whose larvae cause small raised bumps (galls) on leaves and flowers, causing deformation.","Prune and destroy affected parts, loosen the soil under trees and ask your local office about timing of insecticide.",
+    ["แมลงวันก่อปม (Gall midge)","แมลงวันตัวเล็กที่ตัวอ่อนทำให้เกิดปมนูนบนใบและดอก ทำให้ผิดรูป","ตัดแต่งและทำลายส่วนที่เป็นปม พรวนดินใต้ต้น และปรึกษาเจ้าหน้าที่เกษตรเรื่องช่วงเวลาใช้สารกำจัดแมลง"]);
+  d("Mango_Healthy","Mango","Healthy","Healthy","No visible signs of disease or pests on this mango leaf.","Keep up regular care and watch young flushes and flowers.");
+  d("Mango_Powdery_Mildew","Mango","Powdery mildew","Disease","A white powdery coating on young leaves, flower clusters and small fruit that can cause flowers to drop.","Spray sulfur or a recommended fungicide at flowering, and keep the canopy open.",
+    ["โรคราแป้ง","ผงสีขาวคล้ายแป้งเคลือบบนใบอ่อน ช่อดอก และผลเล็ก อาจทำให้ดอกร่วง","พ่นกำมะถันหรือสารป้องกันกำจัดเชื้อราที่แนะนำตอนออกดอก และเปิดทรงพุ่มให้โปร่ง"]);
+  d("Mango_Sooty_Mould","Mango","Sooty mould","Disease","A black coating on leaves that grows on honeydew left by sap-sucking insects. It blocks light.","Control the insects (hoppers, scale insects, mealybugs) and prune to open the canopy. The mould fades once the insects are gone.",
+    ["โรคราดำ","คราบสีดำบนใบที่เจริญบนน้ำหวานที่แมลงปากดูดขับออกมา บังแสงของใบ","กำจัดแมลง (เพลี้ยจักจั่น เพลี้ยหอย เพลี้ยแป้ง) และตัดแต่งให้ทรงพุ่มโปร่ง เมื่อไม่มีแมลง ราดำจะค่อยๆ หายไป"]);
+
+  // BANANA
+  d("Banana_Cordana","Banana","Cordana leaf spot","Disease","Oval spots with a light brown center and yellow halo, mostly on older leaves.","Remove affected leaves, improve drainage and spacing and keep the plantation weed-free.",
+    ["โรคใบจุดคอร์ดานา","จุดรูปไข่กลางสีน้ำตาลอ่อน มีวงเหลืองล้อม มักพบบนใบแก่","ตัดใบที่เป็นโรคทิ้ง ปรับปรุงการระบายน้ำและระยะปลูก และกำจัดวัชพืชในแปลง"]);
+  d("Banana_Healthy","Banana","Healthy","Healthy","No visible signs of disease on this banana leaf.","Continue regular care and remove old dry leaves.");
+  d("Banana_Pestalotiopsis","Banana","Pestalotiopsis leaf spot","Disease","Grey-brown spots with dark edges that often start from wounds or leaf tips.","Remove infected leaves, avoid wounding plants and improve airflow.",
+    ["โรคใบจุดเพสทาโลเทียพซิส","จุดสีเทาน้ำตาลขอบสีเข้ม มักเริ่มจากบาดแผลหรือปลายใบ","ตัดใบที่เป็นโรคทิ้ง หลีกเลี่ยงการทำให้ต้นเป็นแผล และปรับปรุงการถ่ายเทอากาศ"]);
+  d("Banana_Sigatoka","Banana","Sigatoka","Disease","Yellow streaks that turn into brown lesions with grey centers, drying large parts of the leaf. It reduces yield.","Remove infected leaves, improve drainage and spacing and use fungicide as recommended locally.",
+    ["โรคใบจุดซิกาโตกา","เริ่มจากรอยขีดสีเหลือง กลายเป็นแผลสีน้ำตาลกลางสีเทา ทำให้ใบแห้งเป็นบริเวณกว้าง ลดผลผลิต","ตัดใบที่เป็นโรคทิ้ง ปรับปรุงการระบายน้ำและระยะปลูก และใช้สารป้องกันกำจัดเชื้อราตามคำแนะนำ"]);
+
+  // CHILLI
+  d("Chilli_Whitefly","Chilli","Whitefly","Pest","Tiny white insects under the leaf that suck sap and leave sticky honeydew. They spread leaf curl virus.","Use yellow sticky traps, spray neem oil or soap solution, remove heavily infested leaves and ask about insecticide if severe.",
+    ["แมลงหวี่ขาว","แมลงสีขาวตัวเล็กใต้ใบ ดูดน้ำเลี้ยงและขับน้ำหวานเหนียว เป็นพาหะของไวรัสใบหงิก","ใช้กับดักกาวเหนียวสีเหลือง พ่นน้ำสะเดาหรือสบู่ ตัดใบที่ถูกทำลายหนัก และปรึกษาเรื่องสารกำจัดแมลงหากระบาดรุนแรง"]);
+  d("Chilli_Yellowish","Chilli","Yellowing leaves","Stress","Leaves turn yellow, which can come from too much or too little water, lack of nutrients, pests or a virus.","Check watering and drainage, feed with balanced fertilizer and look under leaves for insects.",
+    ["ใบเหลือง","ใบเปลี่ยนเป็นสีเหลือง อาจเกิดจากน้ำมากหรือน้อยเกินไป ขาดธาตุอาหาร แมลง หรือไวรัส","ตรวจการให้น้ำและการระบายน้ำ ใส่ปุ๋ยสูตรสมดุล และดูใต้ใบว่ามีแมลงหรือไม่"]);
+  d("Chilli_healthy","Chilli","Healthy","Healthy","No visible signs of disease or pests on this chilli leaf.","Keep up regular watering and check under leaves for insects.");
+  d("Chilli_Anthracnos","Chilli","Anthracnose","Disease","A fungal disease with dark sunken spots on leaves and fruit. Common in warm, wet weather.","Use clean seed, avoid overhead watering, remove infected fruit and leaves, rotate crops and apply fungicide if needed.",
+    ["โรคแอนแทรคโนส","โรคเชื้อรา แผลสีเข้มจมลึกบนใบและผล พบมากในอากาศอุ่นชื้น","ใช้เมล็ดพันธุ์สะอาด ไม่รดน้ำเหนือใบ เก็บผลและใบที่เป็นโรคทิ้ง ปลูกพืชหมุนเวียน และพ่นสารป้องกันกำจัดเชื้อราเมื่อจำเป็น"]);
+  d("Chilli_Leaf_Curl_Virus","Chilli","Leaf curl virus","Disease","A virus that makes leaves curl upward, become small and thick, and stunts the plant. Spread by whiteflies and thrips.","There is no cure. Remove infected plants, control whiteflies and thrips and use resistant varieties.",
+    ["โรคไวรัสใบหงิก","ไวรัสทำให้ใบม้วนขึ้น เล็กและหนา ต้นแคระแกร็น แพร่โดยแมลงหวี่ขาวและเพลี้ยไฟ","ไม่มียารักษา ถอนต้นที่เป็นโรคทิ้ง ควบคุมแมลงหวี่ขาวและเพลี้ยไฟ และใช้พันธุ์ต้านทาน"]);
+  d("Chilli_Leaf_Spot","Chilli","Leaf spot","Disease","Round brown spots with a yellow halo that can make leaves fall.","Remove infected leaves, avoid wetting foliage, rotate crops and give plants enough space.",
+    ["โรคใบจุด","จุดกลมสีน้ำตาลมีวงเหลืองล้อม ทำให้ใบร่วง","เก็บใบที่เป็นโรคทิ้ง ไม่รดน้ำเหนือใบ ปลูกพืชหมุนเวียน และปลูกในระยะที่เหมาะสม"]);
+
+  // CUCUMBER
+  d("Cucumber_Downy_Mildew","Cucumber","Downy mildew","Disease","Yellow angular patches limited by leaf veins, with grey-purple fuzz underneath in humid weather.","Water at the base, improve airflow, remove infected leaves and use a recommended fungicide early.",
+    ["โรคราน้ำค้าง","แผลเหลืองเหลี่ยมตามเส้นใบ ใต้ใบมีราสีเทาม่วงเมื่ออากาศชื้น","รดน้ำที่โคนต้น ปรับปรุงการถ่ายเทอากาศ เก็บใบที่เป็นโรคทิ้ง และพ่นสารป้องกันกำจัดเชื้อราที่แนะนำแต่เนิ่นๆ"]);
+  d("Cucumber_Healthy_Leaves","Cucumber","Healthy","Healthy","No visible signs of disease on this cucumber leaf.","Keep up regular care and avoid wetting the leaves.");
+  d("Cucumber_Powdery_Mildew","Cucumber","Powdery mildew","Disease","A white powdery coating on the top of leaves that can dry them out.","Improve airflow, avoid overcrowding, spray sulfur or a recommended fungicide and remove badly affected leaves.",
+    ["โรคราแป้ง","ผงสีขาวคล้ายแป้งเคลือบบนผิวใบ ทำให้ใบแห้ง","ปรับปรุงการถ่ายเทอากาศ ไม่ปลูกแน่นเกินไป พ่นกำมะถันหรือสารป้องกันกำจัดเชื้อราที่แนะนำ และตัดใบที่เป็นหนักทิ้ง"]);
+
+  // ---------- app ----------
+  const $ = id => document.getElementById(id);
+  const viewport = $("viewport"), preview = $("preview");
+  const startBtn = $("startBtn"), stopBtn = $("stopBtn"), fileInput = $("fileInput");
+  const errorBox = $("error"), labelContainer = $("label-container"), statusBox = $("status");
+  const cropSelect = $("cropSelect");
+
+  let lang = "th";
+  try{ lang = localStorage.getItem("plantSearchLang") || "th"; }catch(e){}
+  let model, webcam, running = false, rafId = null, rows = [], lastPrediction = null, currentError = null;
+
+  const t = key => UI[lang][key];
+  const cropName = c => lang === "th" ? (CROP_TH[c] || c) : c;
+
+  function lookup(label){
+    const x = D[label];
+    if (x){
+      const th = x.th || (x.type === "Healthy"
+        ? ["ปกติ", "ไม่พบอาการของโรคหรือแมลงบนใบ" + (CROP_TH[x.crop] || x.crop) + "นี้", "ดูแลตามปกติ และตรวจอีกครั้งหากพบจุด รอยขีด หรือใบเหลือง"]
+        : [x.name, "", ""]);
+      return lang === "th"
+        ? { crop:x.crop, type:x.type, name:th[0], about:th[1], action:th[2] }
+        : { crop:x.crop, type:x.type, name:x.name, about:x.about, action:x.action };
+    }
+    const [crop, ...rest] = label.split("_");
+    return { crop, name: rest.join(" "), type: /healthy/i.test(label) ? "Healthy" : "Disease", about:"", action:"" };
+  }
+
+  function showError(key){
+    currentError = key;
+    errorBox.textContent = key ? t(key) : "";
+    errorBox.style.display = key ? "block" : "none";
+  }
+
+  function buildCropSelect(){
+    const keep = cropSelect.value;
+    cropSelect.innerHTML = "";
+    const o0 = document.createElement("option"); o0.value = ""; o0.textContent = t("auto"); cropSelect.appendChild(o0);
+    [...new Set(Object.values(D).map(x => x.crop))].forEach(c => {
+      const o = document.createElement("option"); o.value = c; o.textContent = cropName(c); cropSelect.appendChild(o);
+    });
+    cropSelect.value = keep;
+  }
+
+  function applyLang(){
+    document.documentElement.lang = lang;
+    document.title = t("title");
+    document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+    preview.alt = t("previewAlt");
+    $("langTh").setAttribute("aria-pressed", lang === "th");
+    $("langEn").setAttribute("aria-pressed", lang === "en");
+    buildCropSelect();
+    showError(currentError);
+    if (lastPrediction) render(lastPrediction);
+    else resetStatus();
+  }
+
+  function resetStatus(){
+    statusBox.className = "status idle";
+    $("statusSmall").textContent = t("result");
+    $("statusTitle").textContent = t("waiting");
+    $("statusConf").textContent = "";
+  }
+
+  function setLang(l){
+    lang = l;
+    try{ localStorage.setItem("plantSearchLang", l); }catch(e){}
+    applyLang();
+  }
+
+  async function loadModel(){
+    if (model) return;
+    try{
+      model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+    }catch(e){
+      const err = new Error("model"); err.key = "errModel"; throw err;
+    }
+    labelContainer.innerHTML = "";
+    rows = [];
+    for (let i = 0; i < TOP_N; i++){
+      const row = document.createElement("div");
+      row.innerHTML = '<div class="bar-top"><span></span><span></span></div><div class="track"><div class="fill"></div></div>';
+      labelContainer.appendChild(row);
+      rows.push({ name: row.querySelector(".bar-top span:first-child"), pct: row.querySelector(".bar-top span:last-child"), fill: row.querySelector(".fill") });
+    }
+  }
+
+  async function startCamera(){
+    showError(null);
+    startBtn.disabled = true; startBtn.textContent = t("loading");
+    try{
+      await loadModel();
+      if (webcam){ webcam.stop(); $("webcam-container").innerHTML = ""; }
+      webcam = new tmImage.Webcam(400, 400, false);
+      await webcam.setup({ facingMode: "environment" });
+      await webcam.play();
+      $("webcam-container").appendChild(webcam.canvas);
+      preview.style.display = "none";
+      viewport.classList.remove("photo"); viewport.classList.add("live");
+      running = true; stopBtn.disabled = false;
+      rafId = requestAnimationFrame(loop);
+    }catch(e){
+      showError(e.key || "errCamera");
+    }finally{
+      startBtn.disabled = false; startBtn.textContent = t("start");
+    }
+  }
+
+  function stopCamera(){
+    running = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    if (webcam) webcam.stop();
+    $("webcam-container").innerHTML = "";
+    viewport.classList.remove("live");
+    stopBtn.disabled = true;
+  }
+
+  async function loop(){
+    if (!running) return;
+    webcam.update();
+    await predict(webcam.canvas);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  async function predict(source){
+    lastPrediction = await model.predict(source);
+    render(lastPrediction);
+  }
+
+  function render(prediction){
+    const crop = cropSelect.value;
+    let list = prediction.map(p => ({ p: p.probability, info: lookup(p.className) }));
+    if (crop){
+      list = list.filter(x => x.info.crop === crop);
+      const sum = list.reduce((s,x) => s + x.p, 0) || 1;
+      list.forEach(x => x.p = x.p / sum);
+    }
+    list.sort((a,b) => b.p - a.p);
+    const top = list[0], info = top.info;
+    const healthy = info.type === "Healthy";
+    const pct = Math.round(top.p * 100);
+
+    $("bars").hidden = false;
+    list.slice(0, TOP_N).forEach((x,i) => {
+      rows[i].name.textContent = (crop ? "" : cropName(x.info.crop) + " – ") + x.info.name;
+      rows[i].pct.textContent = (x.p * 100).toFixed(1) + "%";
+      rows[i].fill.style.width = (x.p * 100) + "%";
+      rows[i].fill.className = "fill" + (i === 0 ? " top" + (healthy ? " healthy" : "") : "");
+    });
+
+    if (pct < MIN_CONFIDENCE){
+      statusBox.className = "status idle";
+      $("statusSmall").textContent = t("notSure");
+      $("statusTitle").textContent = t("moveCloser");
+      $("statusConf").textContent = t("bestGuess") + cropName(info.crop) + " – " + info.name + " (" + pct + "%)";
+      $("info").hidden = true;
+      return;
+    }
+
+    statusBox.className = "status " + (healthy ? "ok" : "sick");
+    $("statusSmall").textContent = cropName(info.crop) + " – " + t("types")[info.type];
+    $("statusTitle").textContent = healthy ? t("healthyLeaf") : info.name;
+    $("statusConf").textContent = pct + t("match");
+    if (info.about){
+      $("infoAbout").textContent = info.about;
+      $("infoAction").textContent = info.action;
+      $("info").hidden = false;
+    }else{
+      $("info").hidden = true;
+    }
+  }
+
+  async function handleFile(file){
+    if (!file) return;
+    showError(null);
+    try{
+      await loadModel();
+      stopCamera();
+      const url = URL.createObjectURL(file);
+      preview.onload = async () => {
+        preview.style.display = "block";
+        viewport.classList.add("photo");
+        await predict(preview);
+        URL.revokeObjectURL(url);
+      };
+      preview.src = url;
+    }catch(e){
+      showError(e.key || "errModel");
+    }
+  }
+
+  startBtn.addEventListener("click", startCamera);
+  stopBtn.addEventListener("click", stopCamera);
+  fileInput.addEventListener("change", e => { handleFile(e.target.files[0]); e.target.value = ""; });
+  $("uploadLabel").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); fileInput.click(); } });
+  $("langTh").addEventListener("click", () => setLang("th"));
+  $("langEn").addEventListener("click", () => setLang("en"));
+  cropSelect.addEventListener("change", () => { if (lastPrediction) render(lastPrediction); });
+
+  applyLang();
+</script>
+</body>
+</html>
